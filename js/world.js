@@ -232,6 +232,11 @@ function arrow3DMaterials(outlineHex, lightHex, darkHex, faceHex) {
         float t = clamp(0.5 + vP.x * 0.9 + vP.y * 0.28, 0.0, 1.0);
         vec3 color = mix(uDark, uLight, t);
 
+        // The extruded sides must read as thickness, not as a second flat
+        // face: darken everything that does not point at the camera.
+        float side = 1.0 - smoothstep(0.45, 0.9, vN.z);
+        color = mix(color, uDark * 0.55, side);
+
         // Object-space normals: the front box face and the front pyramid
         // facet point at +z, the sides and back do not. The 0.85 inset
         // reproduces the old scaled plate, now coplanar with the body.
