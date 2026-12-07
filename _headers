@@ -1,0 +1,6 @@
+/assets/monsquaz.glb
+  Cache-Control: public, max-age=31536000, immutable
+/assets/masteraxe_loop.m4a
+  Cache-Control: public, max-age=31536000, immutable
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable

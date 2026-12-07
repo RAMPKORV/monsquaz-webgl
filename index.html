@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monsquaz 3D — WebGL</title>
+<meta name="theme-color" content="#001109">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23001109'/%3E%3Cpath d='M16 5l7 9h-4v13h-6V14H9z' fill='%2300ff80'/%3E%3C/svg%3E">
+<!-- APP_CSS -->
+<link rel="stylesheet" href="css/style.css">
+<!-- /APP_CSS -->
+<!-- APP_IMPORTMAP -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+<!-- /APP_IMPORTMAP -->
+</head>
+<body>
+<main class="stage">
+  <canvas id="stage"></canvas>
+  <div class="vignette"></div>
+  <header class="hud">
+    <div class="brand">MONSQUAZ<span class="d3">3D</span></div>
+    <div class="sub">WEBGL · TWO LOOPS · 15.8s · CLICK FOR SOUND</div>
+  </header>
+  <div class="nsfw" title="Explicit content">18+</div>
+  <footer class="credits">3D REMASTER · ORIGINAL BY MONSQUAZ</footer>
+  <div id="orbit-hint" class="hint">DRAG TO ORBIT · SCROLL TO ZOOM · R TO RESET</div>
+  <button id="sound" class="sound" type="button" aria-pressed="false" aria-label="Turn sound on">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/>
+      <g class="waves"><path d="M16 8.5a5.2 5.2 0 010 7"/><path d="M18.7 6a8.6 8.6 0 010 12"/></g>
+      <g class="mute"><path d="M16.5 9l5 6"/><path d="M21.5 9l-5 6"/></g>
+    </svg>
+    <span class="label">SOUND OFF</span>
+  </button>
+  <button id="play" class="play" type="button" hidden aria-label="Play">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+    <span>PLAY</span>
+  </button>
+  <div id="loading" class="loading"><span></span>LOADING 3D SCENE</div>
+  <div id="debug" class="debug" hidden></div>
+</main>
+<audio id="audio" src="assets/masteraxe_loop.m4a" loop preload="auto"></audio>
+<!-- APP_BOOTSTRAP -->
+<script>
+  // Modules and fetch() are blocked from file://, so the HTTP version is
+  // loaded normally and the file:// version hands off to the self-contained
+  // standalone.html build.
+  if (location.protocol === 'file:') {
+    location.replace('standalone.html');
+  } else {
+    const s = document.createElement('script');
+    s.type = 'module';
+    s.src = 'js/main.js';
+    document.body.appendChild(s);
+  }
+</script>
+<!-- /APP_BOOTSTRAP -->
+</body>
+</html>
