@@ -183,32 +183,68 @@ function stencilWriter(mat) {
 }
 
 function arrow3DMaterials(outlineHex, lightHex, darkHex, faceHex) {
-  const face = stencilWriter(new THREE.MeshBasicMaterial({ color: faceHex, toneMapped: false }));
+  // The bright inset face is painted on the body itself instead of being a
+  // second scaled/offset copy of the geometry. That old "face plate" stuck out
+  // through the pyramid near the tip (a thin plane when seen from the side)
+  // and covered the outline, leaving gaps at some angles.
   const bevel = stencilWriter(new THREE.ShaderMaterial({
     uniforms: {
       uLight: { value: new THREE.Color(lightHex) },
-      uDark: { value: new THREE.Color(darkHex) }
+      uDark: { value: new THREE.Color(darkHex) },
+      uFace: { value: new THREE.Color(faceHex) },
+      uHeadFrac: { value: 0.4 },
+      uShaftFrac: { value: 0.3 },
+      uFlip: { value: 0.0 }
     },
     vertexShader: `
       varying vec3 vP;
+      varying vec3 vN;
       void main() {
         vP = position;
+        vN = normal;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
       varying vec3 vP;
+      varying vec3 vN;
       uniform vec3 uLight;
       uniform vec3 uDark;
+      uniform vec3 uFace;
+      uniform float uHeadFrac;
+      uniform float uShaftFrac;
+      uniform float uFlip;
+
+      // Local arrow silhouette, y -0.5..0.5, pointing up after uFlip.
+      float arrowMask(vec2 p) {
+        float y = uFlip > 0.5 ? -p.y : p.y;
+        float headBase = (1.0 - uHeadFrac) - 0.5;
+        float halfW;
+        if (y <= headBase) {
+          halfW = uShaftFrac * 0.5;
+        } else {
+          halfW = 0.5 * (0.5 - y) / max(uHeadFrac, 1e-4);
+        }
+        return step(abs(p.x), halfW) * step(abs(y), 0.5);
+      }
+
       void main() {
         float t = clamp(0.5 + vP.x * 0.9 + vP.y * 0.28, 0.0, 1.0);
-        gl_FragColor = vec4(mix(uDark, uLight, t), 1.0);
+        vec3 color = mix(uDark, uLight, t);
+
+        // Object-space normals: the front box face and the front pyramid
+        // facet point at +z, the sides and back do not. The 0.85 inset
+        // reproduces the old scaled plate, now coplanar with the body.
+        if (vN.z > 0.5) {
+          vec2 inset = vP.xy / 0.85;
+          color = mix(color, uFace, arrowMask(inset));
+        }
+        gl_FragColor = vec4(color, 1.0);
       }
     `
   }));
   return {
     outlines: OUTLINE_DIRS.map(([dx, dy]) => outlineMaterial(outlineHex, dx, dy)),
-    face,
     bevel
   };
 }
@@ -224,19 +260,16 @@ function makeArrow3D(headFrac, shaftFrac, dir, mats) {
   const stencilRef = (arrowStencilId++ % 255) + 1;
   const root = new THREE.Group();
 
-  // full-volume cuboid + pyramid, gradient bevel on every face
+  // full-volume cuboid + pyramid, gradient bevel and inset face on every side
   const body = new THREE.Mesh(geo, mats.bevel);
   body.renderOrder = 0;
-  body.onBeforeRender = () => { mats.bevel.stencilRef = stencilRef; };
+  body.onBeforeRender = () => {
+    mats.bevel.stencilRef = stencilRef;
+    mats.bevel.uniforms.uHeadFrac.value = headFrac;
+    mats.bevel.uniforms.uShaftFrac.value = shaftFrac;
+    mats.bevel.uniforms.uFlip.value = dir === 'down' ? 1 : 0;
+  };
   root.add(body);
-
-  // inset bright front plate
-  const face = new THREE.Mesh(geo, mats.face);
-  face.scale.set(0.85, 0.85, 0.14);
-  face.position.z = (ARROW_THICK / 2) * 0.872;
-  face.renderOrder = 1;
-  face.onBeforeRender = () => { mats.face.stencilRef = stencilRef; };
-  root.add(face);
 
   // eight shifted silhouettes; drawn after the body and stencil-masked
   for (const mat of mats.outlines) {

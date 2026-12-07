@@ -12,8 +12,6 @@ import { createOrbit } from './orbit.js';
 
 const canvas = document.getElementById('stage');
 const loading = document.getElementById('loading');
-const soundBtn = document.getElementById('sound');
-const soundLabel = soundBtn.querySelector('.label');
 
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -31,11 +29,12 @@ const camera = new THREE.PerspectiveCamera(26.14, 16 / 9, 0.01, 100);
 camera.position.set(0, 0.60, 1.70);
 camera.lookAt(0, AIM_Z, 0);
 
-// The composer's target needs a stencil buffer for the arrow rim mask.
+// The composer's target needs a stencil buffer for the arrow rim mask, and
+// MSAA so the 1px rim survives at every angle.
 const composerTarget = new THREE.WebGLRenderTarget(
   Math.max(1, canvas.clientWidth || window.innerWidth),
   Math.max(1, canvas.clientHeight || window.innerHeight),
-  { type: THREE.HalfFloatType, stencilBuffer: true }
+  { type: THREE.HalfFloatType, stencilBuffer: true, samples: 4 }
 );
 const composer = new EffectComposer(renderer, composerTarget);
 composer.addPass(new RenderPass(scene, camera));
@@ -81,41 +80,41 @@ function syncAudioClock() {
   }
 }
 
-function startSilentAudio() {
-  audio.muted = true;
-  audio.currentTime = 0;
-  const p = audio.play();
-  if (p && p.then) p.then(syncAudioClock).catch(() => {});
-}
-
 function setSound(on) {
+  soundOn = on;
   if (on) {
     if (audio.paused) {
       audio.currentTime = ((performance.now() - fallbackStart) / 1000) % CYCLE;
       const p = audio.play();
-      if (p && p.then) p.catch(() => {});
+      if (p && p.catch) p.catch(() => {});
     }
     audio.muted = false;
   } else {
     audio.muted = true;
   }
-  soundBtn.classList.toggle('on', on);
-  soundBtn.setAttribute('aria-pressed', String(on));
-  soundLabel.textContent = on ? 'SOUND ON' : 'SOUND OFF';
-  soundBtn.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
 }
 
-soundBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  setSound(audio.muted);
-});
+// No sound UI: browsers only allow audible playback after a gesture, so the
+// loop starts muted and unmutes on the first click, drag or key press.
+let firstGesture = false;
+let soundOn = false;
+let wantSound = true;
 
+function enableSound() {
+  if (firstGesture) return;
+  firstGesture = true;
+  setSound(wantSound);
+}
+
+window.addEventListener('pointerdown', enableSound, { passive: true });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'm' || e.key === 'M') setSound(audio.muted);
-  if (e.key === 'd' || e.key === 'D') {
-    const debug = document.getElementById('debug');
-    debug.hidden = !debug.hidden;
+  if (e.key === 'm' || e.key === 'M') {
+    firstGesture = true;
+    wantSound = !soundOn;
+    setSound(wantSound);
+    return;
   }
+  enableSound();
 });
 
 async function boot() {
@@ -167,10 +166,13 @@ async function boot() {
     ready = true;
     window.__webgl.ready = true;
 
-    // visuals are already at t=0; align the muted audio to them
+    // visuals are already at t=0; start the loop, muted unless the visitor
+    // already interacted (then it can play with sound straight away)
     fallbackStart = performance.now();
-    startSilentAudio();
-    setSound(false);
+    audio.currentTime = 0;
+    audio.muted = !(firstGesture && wantSound);
+    const playing = audio.play();
+    if (playing && playing.then) playing.then(syncAudioClock).catch(() => {});
   } catch (err) {
     console.error('BOOT_ERROR', err);
     loading.textContent = 'FAILED TO LOAD 3D SCENE';
@@ -194,15 +196,3 @@ requestAnimationFrame(frame);
 resize();
 boot();
 
-const debug = document.getElementById('debug');
-setInterval(() => {
-  if (debug.hidden || !lastState || !window.__webgl) return;
-  const s = lastState;
-  const c = s.cam;
-  debug.textContent =
-    'MONSQUAZ WEBGL\n' +
-    `t ${cycleTime().toFixed(2)} / ${CYCLE.toFixed(2)}  seg ${s.key}\n` +
-    `cam ${c.pos.x.toFixed(2)}, ${c.pos.y.toFixed(2)}, ${c.pos.z.toFixed(2)}  lens ${c.lens.toFixed(1)}\n` +
-    `char ${window.__webgl.character.root.position.y.toFixed(3)}  fov ${camera.fov.toFixed(2)}\n` +
-    `audio ${audio.paused ? 'paused' : 'playing'}${audio.muted ? ' (muted)' : ''}  ${audio.currentTime.toFixed(2)}s`;
-}, 150);

@@ -8,20 +8,11 @@ export function createOrbit(canvas) {
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
-  let interacted = false;
-  const hint = document.getElementById('orbit-hint');
-
-  function hideHint() {
-    if (interacted || !hint) return;
-    interacted = true;
-    hint.classList.add('hidden');
-  }
 
   function reset() {
     target.yaw = 0;
     target.pitch = 0;
     target.zoom = 1;
-    hideHint();
   }
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -31,7 +22,6 @@ export function createOrbit(canvas) {
     lastY = e.clientY;
     canvas.classList.add('dragging');
     if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
-    hideHint();
   });
 
   canvas.addEventListener('pointermove', (e) => {
@@ -55,7 +45,6 @@ export function createOrbit(canvas) {
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     target.zoom = clamp(target.zoom * Math.exp(e.deltaY * 0.0012), 0.5, 2.5);
-    hideHint();
   }, { passive: false });
 
   canvas.addEventListener('dblclick', reset);
